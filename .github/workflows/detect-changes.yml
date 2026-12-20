@@ -30,16 +30,17 @@ jobs:
           set -uo pipefail
           code=true
           if [ "${EVENT_NAME}" = pull_request ] || [ "${EVENT_NAME}" = pull_request_target ]; then
-            # a rename lists its old path too, so moving code into a .md file still counts as code
+            # a rename lists its old path too, so moving code into a .md file still counts as code. Each path is one JSON
+            # string per line, so a path that contains a line break can't pass for two docs files
             if files="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" --paginate \
-              --jq '.[] | .filename, (.previous_filename // empty)')"; then
+              --jq '.[] | .filename, (.previous_filename // empty) | tojson')"; then
               count="$(printf '%s\n' "${files}" | grep -c . || true)"
               # the files api stops at 3000, so a list that long may be missing code files
               if [ "${count}" -gt 0 ] && [ "${count}" -lt 3000 ]; then
                 code=false
                 while IFS= read -r file; do
                   case "${file}" in
-                    *.md|*.MD|docs/*|LICENSE*|.github/ISSUE_TEMPLATE/*) ;;
+                    *.md\"|*.MD\"|\"docs/*|\"LICENSE*|\".github/ISSUE_TEMPLATE/*) ;;
                     *)
                       code=true
                       echo "code change: ${file}"
